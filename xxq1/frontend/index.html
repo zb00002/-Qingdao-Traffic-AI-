@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>石油大学交通小助手</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚗</text></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<!-- ====== 侧边栏 ====== -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <span class="logo">🚗</span>
+    <div>
+      <div class="sidebar-title">交通小助手</div>
+      <div class="sidebar-subtitle">石油大学 · 青岛</div>
+    </div>
+  </div>
+  <nav class="nav-menu">
+    <a href="#/dashboard" class="nav-item" data-page="dashboard">
+      <span class="nav-icon">📊</span><span>仪表盘</span>
+    </a>
+    <a href="#/chat" class="nav-item" data-page="chat">
+      <span class="nav-icon">💬</span><span>智能助手</span>
+    </a>
+    <a href="#/traffic" class="nav-item" data-page="traffic">
+      <span class="nav-icon">🚦</span><span>实时路况</span>
+    </a>
+    <a href="#/congestion" class="nav-item" data-page="congestion">
+      <span class="nav-icon">📈</span><span>拥堵分析</span>
+    </a>
+    <a href="#/prediction" class="nav-item" data-page="prediction">
+      <span class="nav-icon">🔮</span><span>拥堵预测</span>
+    </a>
+    <a href="#/route" class="nav-item" data-page="route">
+      <span class="nav-icon">🗺️</span><span>路线规划</span>
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="settings-btn" id="settingsBtn">⚙️ 设置</button>
+    <div class="status-indicator" id="statusIndicator">
+      <span class="dot"></span><span id="statusText">检查中...</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ====== 主内容区 ====== -->
+<main class="main-content" id="mainContent">
+
+  <!-- 仪表盘 -->
+  <section class="page" id="page-dashboard">
+    <div class="page-header">
+      <h1>📊 交通仪表盘</h1>
+      <button class="btn btn-sm" onclick="Dashboard.refresh()">🔄 刷新</button>
+    </div>
+    <div class="metrics-grid" id="dashboardMetrics"></div>
+    <div class="dashboard-row">
+      <div class="card card-half">
+        <div class="card-title">路况分布</div>
+        <canvas id="statusChart" height="200"></canvas>
+      </div>
+      <div class="card card-half">
+        <div class="card-title">TPI 趋势</div>
+        <canvas id="tpiChart" height="200"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">最拥堵路段 TOP 5</div>
+      <div id="topCongestedList" class="road-list"></div>
+    </div>
+  </section>
+
+  <!-- 智能助手 -->
+  <section class="page" id="page-chat" style="display:none">
+    <div class="page-header">
+      <h1>💬 智能交通助手</h1>
+      <button class="btn btn-sm" onclick="Chat.clear()">🗑️ 清空</button>
+    </div>
+    <div class="chat-container">
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-welcome">
+          <span class="chat-welcome-icon">🚗</span>
+          <h2>石油大学交通小助手</h2>
+          <p>我可以帮你查路况、规划路线、预测拥堵、分析交通趋势</p>
+          <div class="chat-suggestions">
+            <button class="suggestion-chip" onclick="Chat.send('现在石油大学附近堵不堵？')">现在堵不堵？</button>
+            <button class="suggestion-chip" onclick="Chat.send('从石油大学到五四广场怎么走？')">怎么去五四广场？</button>
+            <button class="suggestion-chip" onclick="Chat.send('未来一小时会堵吗？')">未来1小时堵吗？</button>
+            <button class="suggestion-chip" onclick="Chat.send('分析一下今天的拥堵情况')">分析拥堵</button>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-area">
+        <input type="text" id="chatInput" placeholder="输入你的问题..." autocomplete="off"
+               onkeydown="if(event.key==='Enter')Chat.send()">
+        <button class="btn btn-primary" onclick="Chat.send(document.getElementById('chatInput').value)">发送</button>
+      </div>
+      <div class="chat-mode-hint" id="chatModeHint"></div>
+    </div>
+  </section>
+
+  <!-- 实时路况 -->
+  <section class="page" id="page-traffic" style="display:none">
+    <div class="page-header">
+      <h1>🚦 实时路况</h1>
+      <button class="btn btn-sm" onclick="Traffic.refresh()">🔄 刷新</button>
+    </div>
+    <div class="metrics-grid" id="trafficMetrics"></div>
+    <div class="dashboard-row">
+      <div class="card card-half">
+        <div class="card-title">路段状态分布</div>
+        <canvas id="trafficStatusChart" height="200"></canvas>
+      </div>
+      <div class="card card-half">
+        <div class="card-title">拥堵路段列表</div>
+        <div id="trafficRoadList" class="road-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 拥堵分析 -->
+  <section class="page" id="page-congestion" style="display:none">
+    <div class="page-header">
+      <h1>📈 拥堵分析报告</h1>
+      <button class="btn btn-sm" onclick="Congestion.refresh()">🔄 刷新</button>
+    </div>
+    <div class="metrics-grid" id="congestionMetrics"></div>
+    <div class="dashboard-row">
+      <div class="card card-half">
+        <div class="card-title">早晚高峰 TPI 对比</div>
+        <canvas id="peakChart" height="200"></canvas>
+      </div>
+      <div class="card card-half">
+        <div class="card-title">TPI 趋势</div>
+        <canvas id="congestionTrendChart" height="200"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">拥堵热点时段</div>
+      <div id="hotSpotsList" class="hotspot-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">分析摘要</div>
+      <div id="congestionSummary" class="summary-text"></div>
+    </div>
+  </section>
+
+  <!-- 拥堵预测 -->
+  <section class="page" id="page-prediction" style="display:none">
+    <div class="page-header">
+      <h1>🔮 LSTM 拥堵预测</h1>
+      <div class="header-controls">
+        <input type="text" id="predictRoadInput" placeholder="路段名（可选，如：长江路）" class="input-sm">
+        <button class="btn btn-sm" onclick="Prediction.refresh()">预测</button>
+      </div>
+    </div>
+    <div class="metrics-grid" id="predictionMetrics"></div>
+    <div class="card">
+      <div class="card-title">未来 60 分钟 CI 预测曲线</div>
+      <canvas id="predictionChart" height="100"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">预测路段列表</div>
+      <div id="predictionRoadList" class="road-list"></div>
+    </div>
+  </section>
+
+  <!-- 路线规划 -->
+  <section class="page" id="page-route" style="display:none">
+    <div class="page-header">
+      <h1>🗺️ 路线规划</h1>
+    </div>
+    <div class="route-input-bar">
+      <div class="route-field">
+        <label>起点</label>
+        <input type="text" id="routeOrigin" placeholder="如：石油大学" value="石油大学">
+      </div>
+      <div class="route-field">
+        <label>终点</label>
+        <input type="text" id="routeDestination" placeholder="如：五四广场" value="五四广场">
+      </div>
+      <div class="route-field">
+        <label>实时数据</label>
+        <select id="routeRealtime">
+          <option value="true">是</option>
+          <option value="false">否</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="Route.plan()">规划路线</button>
+    </div>
+    <div id="routeLoading" class="route-loading" style="display:none">
+      <div class="spinner"></div>
+      <p>正在规划路线 + LSTM 拥堵预测...</p>
+    </div>
+    <div id="routeResults" style="display:none">
+      <div class="dashboard-row">
+        <div class="card card-half">
+          <div class="card-title">推荐路线</div>
+          <div id="routeList"></div>
+        </div>
+        <div class="card card-half">
+          <div class="card-title">路线地图</div>
+          <div id="routeMap" class="route-map-container"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ====== 设置弹窗 ====== -->
+<div class="modal-overlay" id="settingsModal" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚙️ 设置</h2>
+      <button class="modal-close" onclick="App.closeSettings()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Dify API Key</label>
+        <input type="text" id="difyKeyInput" placeholder="app-xxxxxxxxxxxxxxxxxxxxxxxx">
+        <small>在 Dify 界面 → 应用 → 访问 API → API 密钥 获取。留空则聊天用直连模式。</small>
+      </div>
+      <div class="form-group">
+        <label>对话 ID（可选）</label>
+        <input type="text" id="difyConvInput" placeholder="留空新建对话">
+        <small>填写后可继续之前的对话</small>
+      </div>
+      <div class="service-status" id="serviceStatus"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="App.closeSettings()">取消</button>
+      <button class="btn btn-primary" onclick="App.saveSettings()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ====== Toast ====== -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "交通分析+高德API",
+    "version": "1.0.0",
+    "description": "石油大学交通小助手整合工具集 — 交通分析(8120) + 高德API代理"
+  },
+  "servers": [
+    {
+      "url": "http://192.168.65.254:8120",
+      "description": "Docker Desktop host-gateway IPv4 — 避免 host.docker.internal 被 squid 解析到不可达的 IPv6 地址"
+    }
+  ],
+  "paths": {
+    "/traffic/snapshot": {
+      "get": {
+        "operationId": "traffic_snapshot",
+        "summary": "获取当前全区域交通快照",
+        "description": "获取石油大学周边3公里全区域交通快照，含拥堵比例、平均速度、最拥堵路段",
+        "parameters": [
+          {
+            "name": "realtime",
+            "in": "query",
+            "description": "是否使用实时数据",
+            "required": false,
+            "schema": {"type": "string"}
+          }
+        ]
+      }
+    },
+    "/congestion/report": {
+      "get": {
+        "operationId": "congestion_report",
+        "summary": "获取TPI拥堵指数、趋势、热点时段",
+        "description": "获取交通性能指数TPI、趋势分析、热点时段统计",
+        "parameters": []
+      }
+    },
+    "/prediction": {
+      "get": {
+        "operationId": "prediction",
+        "summary": "预测未来15/30/45/60分钟的拥堵指数CI",
+        "description": "LSTM短期拥堵预测，返回未来15/30/45/60分钟的CI拥堵指数。不传road则返回top5最拥堵路段",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "模型类型: lstm | stgcn",
+            "required": false,
+            "schema": {"type": "string", "default": "lstm"}
+          },
+          {
+            "name": "road",
+            "in": "query",
+            "description": "路段名称关键词，不传则展示最拥堵的top条",
+            "required": false,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "description": "展示前N条路段",
+            "required": false,
+            "schema": {"type": "integer", "default": 5}
+          },
+          {
+            "name": "current_time",
+            "in": "query",
+            "description": "当前时间(北京时间, 格式: YYYY-MM-DD HH:MM:SS)，不传则用系统时间",
+            "required": false,
+            "schema": {"type": "string"}
+          }
+        ]
+      }
+    },
+    "/route/map": {
+      "get": {
+        "operationId": "route_map",
+        "summary": "输入起终点，返回多条路线(含LSTM拥堵预测)和交互式地图链接",
+        "description": "路线规划+LSTM拥堵预测+HTML地图。返回多条路线、各路线拥堵预测、map_url地图链接",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "description": "起点地址(如: 石油大学)",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "description": "终点地址(如: 五四广场)",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "模型类型: lstm | stgcn",
+            "required": false,
+            "schema": {"type": "string", "default": "lstm"}
+          },
+          {
+            "name": "use_realtime",
+            "in": "query",
+            "description": "是否使用实时数据",
+            "required": false,
+            "schema": {"type": "boolean", "default": false}
+          }
+        ]
+      }
+    },
+    "/amap/weather": {
+      "get": {
+        "operationId": "amap_weather",
+        "summary": "高德天气查询，返回指定城市实时天气",
+        "description": "查询指定城市的实时天气，包括温度、风向、天气状况。默认查询青岛",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "description": "城市名(如: 青岛、济南、北京)",
+            "required": false,
+            "schema": {"type": "string", "default": "青岛"}
+          }
+        ]
+      }
+    },
+    "/amap/geo": {
+      "get": {
+        "operationId": "amap_geo",
+        "summary": "高德地理编码，地址转坐标",
+        "description": "将地址名称转换为经纬度坐标，返回formatted_address、location(lng,lat)、行政区划",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "query",
+            "description": "地址名称(如: 中国石油大学、五四广场)",
+            "required": true,
+            "schema": {"type": "string"}
+          }
+        ]
+      }
+    },
+    "/amap/search": {
+      "get": {
+        "operationId": "amap_search",
+        "summary": "高德地点搜索，搜索周边设施",
+        "description": "按关键词搜索地点，返回名称、地址、坐标、类型。可搜索加油站、停车场、餐厅等",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "搜索关键词(如: 加油站、停车场、餐厅)",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "description": "城市名",
+            "required": false,
+            "schema": {"type": "string", "default": "青岛"}
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "description": "POI类型代码(可选)",
+            "required": false,
+            "schema": {"type": "string"}
+          }
+        ]
+      }
+    },
+    "/amap/direction": {
+      "get": {
+        "operationId": "amap_direction",
+        "summary": "高德路线规划，支持驾车/公交/步行",
+        "description": "根据起终点坐标规划路线。mode=driving(驾车)/transit(公交)/walking(步行)。公交模式需要city参数。如果用户只给了地名没给坐标，先用amap_geo查坐标",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "description": "起点坐标 (格式: lng,lat 如: 120.171996,35.945460)",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "description": "终点坐标 (格式: lng,lat)",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "description": "出行方式: driving(驾车) | transit(公交) | walking(步行)",
+            "required": false,
+            "schema": {"type": "string", "default": "transit"}
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "description": "城市名(公交模式需要)",
+            "required": false,
+            "schema": {"type": "string", "default": "青岛"}
+          }
+        ]
+      }
+    }
+  }
+}

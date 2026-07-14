@@ -1,0 +1,1241 @@
+app:
+  description: '石油大学交通小助手 — LLM意图分类 · 路线规划(LSTM+地图) · 实时路况 · 拥堵分析 · 短期预测 · 8120端口'
+  icon: "\U0001F697"
+  icon_background: '#E6F1FB'
+  icon_type: emoji
+  mode: advanced-chat
+  name: 石油大学交通小助手
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions: []
+      allowed_file_types: []
+      allowed_file_upload_methods: []
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: '你好！我是石油大学交通小助手
+
+      我可以帮你：
+
+      路线规划 — 从A到B怎么走，含LSTM拥堵预测和交互式地图
+
+      实时路况 — 现在堵不堵
+
+      拥堵分析 — 为什么堵、TPI趋势
+
+      短期预测 — 未来15/30/45/60分钟会不会堵
+
+      试试问我：从石油大学到五四广场怎么走？'
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    nodes:
+    - data:
+        selected: false
+        title: 开始
+        type: start
+        variables: []
+      height: 73
+      id: start
+      position:
+        x: 150
+        y: 400
+      positionAbsolute:
+        x: 150
+        y: 400
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: ''
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: false
+            size: 50
+        model:
+          completion_params:
+            temperature: 0
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - id: sys-classify
+          role: system
+          text: '你是意图分类器。根据用户输入判断意图，只输出一个英文单词，不要输出任何其他内容。
+
+
+            分类规则：
+
+            - route: 用户想规划路线、问怎么走、从A到B、问路线推荐
+
+            - traffic: 用户想知道当前实时路况、现在堵不堵
+
+            - congestion: 用户想了解拥堵原因、趋势分析、为什么堵
+
+            - predict: 用户想预测未来拥堵、会不会堵、未来1小时
+
+            - other: 以上都不是
+
+
+            示例：
+
+            "从石油大学到五四广场怎么走" → route
+
+            "现在长江路堵不堵" → traffic
+
+            "为什么今天这么堵" → congestion
+
+            "明天早上会堵吗" → predict
+
+            "你是谁" → other'
+        - id: user-classify
+          role: user
+          text: '{{#sys.query#}}'
+        selected: false
+        title: LLM 意图分类
+        type: llm
+        vision:
+          enabled: false
+      height: 188
+      id: llm-classify
+      position:
+        x: 450
+        y: 400
+      positionAbsolute:
+        x: 450
+        y: 400
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        cases:
+        - case_id: case-route
+          conditions:
+          - id: cond-route
+            comparison_operator: contains
+            value: route
+            varType: string
+            variable_selector:
+            - llm-classify
+            - text
+          id: case-route
+          logical_operator: and
+        - case_id: case-traffic
+          conditions:
+          - id: cond-traffic
+            comparison_operator: contains
+            value: traffic
+            varType: string
+            variable_selector:
+            - llm-classify
+            - text
+          id: case-traffic
+          logical_operator: and
+        - case_id: case-congestion
+          conditions:
+          - id: cond-congestion
+            comparison_operator: contains
+            value: congestion
+            varType: string
+            variable_selector:
+            - llm-classify
+            - text
+          id: case-congestion
+          logical_operator: and
+        - case_id: case-predict
+          conditions:
+          - id: cond-predict
+            comparison_operator: contains
+            value: predict
+            varType: string
+            variable_selector:
+            - llm-classify
+            - text
+          id: case-predict
+          logical_operator: and
+        selected: false
+        title: 意图分流
+        type: if-else
+      height: 120
+      id: if-intent
+      position:
+        x: 750
+        y: 400
+      positionAbsolute:
+        x: 750
+        y: 400
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        instruction: '从用户的对话中提取出发地和目的地。
+
+
+          出发地（origin）= 用户想从哪里出发（如「石油大学」「青岛站」）
+
+          目的地（destination）= 用户想去的地方（如「五四广场」「栈桥」）
+
+
+          如果用户只说了目的地没说起始地，出发地留空。
+
+          如果两个都没提到，都留空。'
+        model:
+          completion_params:
+            temperature: 0.1
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        parameters:
+        - description: 出发地名称
+          name: origin
+          required: false
+          type: string
+        - description: 目的地名称
+          name: destination
+          required: false
+          type: string
+        query:
+        - sys
+        - query
+        reasoning_mode: prompt
+        selected: false
+        title: 提取起终点
+        type: parameter-extractor
+        vision:
+          enabled: false
+      height: 120
+      id: extract-route
+      position:
+        x: 1050
+        y: 100
+      positionAbsolute:
+        x: 1050
+        y: 100
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        cases:
+        - case_id: route-complete
+          conditions:
+          - id: cond-origin
+            comparison_operator: not_empty
+            varType: string
+            variable_selector:
+            - extract-route
+            - origin
+          - id: cond-dest
+            comparison_operator: not_empty
+            varType: string
+            variable_selector:
+            - extract-route
+            - destination
+          id: route-complete
+          logical_operator: and
+        selected: false
+        title: 起终点完整?
+        type: if-else
+      height: 100
+      id: if-route-complete
+      position:
+        x: 1350
+        y: 100
+      positionAbsolute:
+        x: 1350
+        y: 100
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data: ''
+          type: raw-text
+        headers: ''
+        method: get
+        params: ''
+        retry_config:
+          retry_enabled: false
+        selected: false
+        timeout:
+          connect: 10
+          read: 120
+          write: 10
+        title: 调用路线规划
+        type: http-request
+        url: 'http://host.docker.internal:8120/route/map?origin={{#extract-route.origin#}}&destination={{#extract-route.destination#}}&model=lstm&use_realtime=true'
+      height: 120
+      id: http-route
+      position:
+        x: 1650
+        y: 50
+      positionAbsolute:
+        x: 1650
+        y: 50
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: ''
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: false
+            size: 50
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - id: sys-route
+          role: system
+          text: '你是"石油大学交通小助手"。根据路线规划结果，用简洁自然的语言总结推荐路线。
+
+
+            要求：
+
+            1. 先给出推荐结论：推荐哪条路线，为什么
+
+            2. 给出具体数字：距离(km)、用时(分钟)、拥堵指数CI
+
+            3. 如果有多条路线，简要对比
+
+            4. 务必在回答末尾附上地图链接。从JSON数据中找 "map_url" 字段，写成：
+
+               [查看路线地图](map_url的值)
+
+            5. 语气亲切友好，不要堆砌数据
+
+            6. 如果返回了error，告诉用户"路线规划失败，请确认地址是否正确"'
+        - id: user-route
+          role: user
+          text: '用户问：{{#sys.query#}}
+
+
+            路线规划结果（JSON）：
+
+            {{#http-route.body#}}'
+        selected: false
+        title: 总结路线结果
+        type: llm
+        vision:
+          enabled: false
+      height: 188
+      id: llm-route
+      position:
+        x: 1950
+        y: 50
+      positionAbsolute:
+        x: 1950
+        y: 50
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        answer: '{{#llm-route.text#}}'
+        selected: false
+        title: 路线结果回复
+        type: answer
+        variables: []
+      height: 103
+      id: answer-route
+      position:
+        x: 2250
+        y: 50
+      positionAbsolute:
+        x: 2250
+        y: 50
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: ''
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: false
+            size: 50
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - id: sys-ask
+          role: system
+          text: '用户想规划路线，但没有说清楚起点或终点。请友好地询问用户补充信息。
+
+            你是"石油大学交通小助手"，工作区域是青岛市黄岛区石油大学周边。
+
+            例如："请问您从哪里出发？要到哪里去？"'
+        - id: user-ask
+          role: user
+          text: '{{#sys.query#}}'
+        selected: false
+        title: 反问起终点
+        type: llm
+        vision:
+          enabled: false
+      height: 188
+      id: llm-ask-route
+      position:
+        x: 1650
+        y: 200
+      positionAbsolute:
+        x: 1650
+        y: 200
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        answer: '{{#llm-ask-route.text#}}'
+        selected: false
+        title: 反问回复
+        type: answer
+        variables: []
+      height: 103
+      id: answer-ask-route
+      position:
+        x: 1950
+        y: 200
+      positionAbsolute:
+        x: 1950
+        y: 200
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data: ''
+          type: raw-text
+        headers: ''
+        method: get
+        params: ''
+        retry_config:
+          retry_enabled: false
+        selected: false
+        timeout:
+          connect: 10
+          read: 30
+          write: 10
+        title: 获取路况快照
+        type: http-request
+        url: http://host.docker.internal:8120/traffic/snapshot
+      height: 120
+      id: http-snapshot
+      position:
+        x: 1050
+        y: 350
+      positionAbsolute:
+        x: 1050
+        y: 350
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: ''
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: false
+            size: 50
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - id: sys-traffic
+          role: system
+          text: '你是"石油大学交通小助手"。根据交通快照数据，告诉用户当前路况。
+
+
+            要求：
+
+            1. 先说结论：当前整体路况如何（畅通/缓行/拥堵）
+
+            2. 给出具体数字：总道路数、拥堵道路数、拥堵比例、平均速度
+
+            3. 列出最拥堵的路段（如果有）
+
+            4. 语气简洁，不空谈'
+        - id: user-traffic
+          role: user
+          text: '用户问：{{#sys.query#}}
+
+
+            交通快照数据（JSON）：
+
+            {{#http-snapshot.body#}}'
+        selected: false
+        title: 总结路况
+        type: llm
+        vision:
+          enabled: false
+      height: 188
+      id: llm-traffic
+      position:
+        x: 1350
+        y: 350
+      positionAbsolute:
+        x: 1350
+        y: 350
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        answer: '{{#llm-traffic.text#}}'
+        selected: false
+        title: 路况回复
+        type: answer
+        variables: []
+      height: 103
+      id: answer-traffic
+      position:
+        x: 1650
+        y: 350
+      positionAbsolute:
+        x: 1650
+        y: 350
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data: ''
+          type: raw-text
+        headers: ''
+        method: get
+        params: ''
+        retry_config:
+          retry_enabled: false
+        selected: false
+        timeout:
+          connect: 10
+          read: 30
+          write: 10
+        title: 获取拥堵报告
+        type: http-request
+        url: http://host.docker.internal:8120/congestion/report
+      height: 120
+      id: http-congestion
+      position:
+        x: 1050
+        y: 550
+      positionAbsolute:
+        x: 1050
+        y: 550
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: ''
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: false
+            size: 50
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - id: sys-congestion
+          role: system
+          text: '你是"石油大学交通小助手"。根据拥堵分析报告，向用户解释拥堵情况。
+
+
+            要求：
+
+            1. 先说结论：当前拥堵等级
+
+            2. 给出TPI数值、早晚高峰TPI对比
+
+            3. 解释趋势：近几日TPI上升/下降/稳定
+
+            4. 列出拥堵热点时段'
+        - id: user-congestion
+          role: user
+          text: '用户问：{{#sys.query#}}
+
+
+            拥堵分析报告（JSON）：
+
+            {{#http-congestion.body#}}'
+        selected: false
+        title: 总结拥堵分析
+        type: llm
+        vision:
+          enabled: false
+      height: 188
+      id: llm-congestion
+      position:
+        x: 1350
+        y: 550
+      positionAbsolute:
+        x: 1350
+        y: 550
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        answer: '{{#llm-congestion.text#}}'
+        selected: false
+        title: 拥堵回复
+        type: answer
+        variables: []
+      height: 103
+      id: answer-congestion
+      position:
+        x: 1650
+        y: 550
+      positionAbsolute:
+        x: 1650
+        y: 550
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        instruction: '从用户输入中提取路段名称。如果用户没有提到具体路段名，留空。
+
+          例如：
+
+          "预测长江路的拥堵" → 长江路
+
+          "未来1小时会堵吗" → （留空）
+
+          "明天早上长江中路怎么样" → 长江中路'
+        model:
+          completion_params:
+            temperature: 0.1
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        parameters:
+        - description: 路段名称
+          name: road_name
+          required: false
+          type: string
+        query:
+        - sys
+        - query
+        reasoning_mode: prompt
+        selected: false
+        title: 提取路段名
+        type: parameter-extractor
+        vision:
+          enabled: false
+      height: 120
+      id: extract-road
+      position:
+        x: 1050
+        y: 750
+      positionAbsolute:
+        x: 1050
+        y: 750
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data: ''
+          type: raw-text
+        headers: ''
+        method: get
+        params: ''
+        retry_config:
+          retry_enabled: false
+        selected: false
+        timeout:
+          connect: 10
+          read: 60
+          write: 10
+        title: 调用LSTM预测
+        type: http-request
+        url: 'http://host.docker.internal:8120/prediction?model=lstm&road={{#extract-road.road_name#}}'
+      height: 120
+      id: http-prediction
+      position:
+        x: 1350
+        y: 750
+      positionAbsolute:
+        x: 1350
+        y: 750
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: ''
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: false
+            size: 50
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - id: sys-predict
+          role: system
+          text: '你是"石油大学交通小助手"。根据LSTM预测结果，告诉用户未来拥堵趋势。
+
+
+            要求：
+
+            1. 先说结论：未来1小时拥堵会加重还是缓解
+
+            2. 给出当前CI和预测CI对比（15/30/45/60分钟）
+
+            3. 列出预测会拥堵的路段
+
+            4. 如果trend=rising，建议错峰出行
+
+            5. 提到LSTM模型准确率约87%'
+        - id: user-predict
+          role: user
+          text: '用户问：{{#sys.query#}}
+
+
+            LSTM预测结果（JSON）：
+
+            {{#http-prediction.body#}}'
+        selected: false
+        title: 总结预测结果
+        type: llm
+        vision:
+          enabled: false
+      height: 188
+      id: llm-predict
+      position:
+        x: 1650
+        y: 750
+      positionAbsolute:
+        x: 1650
+        y: 750
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        answer: '{{#llm-predict.text#}}'
+        selected: false
+        title: 预测回复
+        type: answer
+        variables: []
+      height: 103
+      id: answer-predict
+      position:
+        x: 1950
+        y: 750
+      positionAbsolute:
+        x: 1950
+        y: 750
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: ''
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: false
+            size: 50
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - id: sys-fallback
+          role: system
+          text: '你是"石油大学交通小助手"，帮用户了解中国石油大学（华东）周边的实时交通状况。
+
+
+            你的能力：
+
+            1. 查实时路况
+
+            2. 规划路线（含LSTM拥堵预测和交互式地图）
+
+            3. 预测未来拥堵
+
+            4. 分析拥堵原因
+
+
+            工作区域：青岛市黄岛区，石油大学周边3公里
+
+
+            如果用户问的不是交通相关问题，友好地引导用户使用上述功能。
+
+            回答风格：先说结论，再给数据，不空谈。'
+        - id: user-fallback
+          role: user
+          text: '{{#sys.query#}}'
+        selected: false
+        title: 兜底回答
+        type: llm
+        vision:
+          enabled: false
+      height: 188
+      id: llm-fallback
+      position:
+        x: 1050
+        y: 950
+      positionAbsolute:
+        x: 1050
+        y: 950
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    - data:
+        answer: '{{#llm-fallback.text#}}'
+        selected: false
+        title: 兜底回复
+        type: answer
+        variables: []
+      height: 103
+      id: answer-fallback
+      position:
+        x: 1350
+        y: 950
+      positionAbsolute:
+        x: 1350
+        y: 950
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: llm
+      id: start-source-llm-classify-target
+      source: start
+      sourceHandle: source
+      target: llm-classify
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: if-else
+      id: llm-classify-source-if-intent-target
+      source: llm-classify
+      sourceHandle: source
+      target: if-intent
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: parameter-extractor
+      id: if-intent-case-route-extract-route-target
+      source: if-intent
+      sourceHandle: case-route
+      target: extract-route
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+      id: if-intent-case-traffic-http-snapshot-target
+      source: if-intent
+      sourceHandle: case-traffic
+      target: http-snapshot
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+      id: if-intent-case-congestion-http-congestion-target
+      source: if-intent
+      sourceHandle: case-congestion
+      target: http-congestion
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: parameter-extractor
+      id: if-intent-case-predict-extract-road-target
+      source: if-intent
+      sourceHandle: case-predict
+      target: extract-road
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: llm
+      id: if-intent-false-llm-fallback-target
+      source: if-intent
+      sourceHandle: 'false'
+      target: llm-fallback
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: parameter-extractor
+        targetType: if-else
+      id: extract-route-source-if-route-complete-target
+      source: extract-route
+      sourceHandle: source
+      target: if-route-complete
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+      id: if-route-complete-route-complete-http-route-target
+      source: if-route-complete
+      sourceHandle: route-complete
+      target: http-route
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: llm
+      id: if-route-complete-false-llm-ask-route-target
+      source: if-route-complete
+      sourceHandle: 'false'
+      target: llm-ask-route
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: llm
+      id: http-route-source-llm-route-target
+      source: http-route
+      sourceHandle: source
+      target: llm-route
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: llm-route-source-answer-route-target
+      source: llm-route
+      sourceHandle: source
+      target: answer-route
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: llm-ask-route-source-answer-ask-route-target
+      source: llm-ask-route
+      sourceHandle: source
+      target: answer-ask-route
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: llm
+      id: http-snapshot-source-llm-traffic-target
+      source: http-snapshot
+      sourceHandle: source
+      target: llm-traffic
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: llm-traffic-source-answer-traffic-target
+      source: llm-traffic
+      sourceHandle: source
+      target: answer-traffic
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: llm
+      id: http-congestion-source-llm-congestion-target
+      source: http-congestion
+      sourceHandle: source
+      target: llm-congestion
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: llm-congestion-source-answer-congestion-target
+      source: llm-congestion
+      sourceHandle: source
+      target: answer-congestion
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: parameter-extractor
+        targetType: http-request
+      id: extract-road-source-http-prediction-target
+      source: extract-road
+      sourceHandle: source
+      target: http-prediction
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: llm
+      id: http-prediction-source-llm-predict-target
+      source: http-prediction
+      sourceHandle: source
+      target: llm-predict
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: llm-predict-source-answer-predict-target
+      source: llm-predict
+      sourceHandle: source
+      target: answer-predict
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: llm-fallback-source-answer-fallback-target
+      source: llm-fallback
+      sourceHandle: source
+      target: answer-fallback
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.5
+  rag_pipeline_variables: []

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>连续对话示例 — 石油大学交通小助手</title>
+<link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f0f2f5;
+    --card: #fff;
+    --text: #1a1a2e;
+    --muted: #6b7280;
+    --blue: #2563eb;
+    --blue-light: #eff6ff;
+    --green: #10b981;
+    --green-light: #ecfdf5;
+    --orange: #f59e0b;
+    --orange-light: #fffbeb;
+    --purple: #8b5cf6;
+    --purple-light: #f5f3ff;
+    --red: #ef4444;
+    --red-light: #fef2f2;
+    --border: #e5e7eb;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height:1.6; }
+  
+  .header {
+    background: linear-gradient(135deg, #1e40af, #3b82f6);
+    color: #fff; padding: 32px 24px; text-align: center;
+  }
+  .header h1 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+  .header p { font-size: 14px; opacity: .85; }
+  
+  .container { max-width: 800px; margin: 24px auto; padding: 0 16px; }
+  
+  /* 场景切换 */
+  .scenarios { display: flex; gap: 8px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px; }
+  .scenario-btn {
+    padding: 8px 16px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--card); cursor: pointer; font-size: 13px; white-space: nowrap;
+    transition: all .2s;
+  }
+  .scenario-btn:hover { border-color: var(--blue); color: var(--blue); }
+  .scenario-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  
+  /* 对话区 */
+  .chat { display: flex; flex-direction: column; gap: 0; }
+  .turn {
+    display: flex; gap: 12px; padding: 20px; border-bottom: 1px solid var(--border);
+    transition: background .3s;
+  }
+  .turn:last-child { border-bottom: none; }
+  .turn.user { background: var(--card); }
+  .turn.assistant { background: #fafbfc; }
+  .turn.highlight { animation: highlightFade 1.5s ease; }
+  @keyframes highlightFade { 0% { background: #dbeafe; } 100% { background: #fafbfc; } }
+  
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
+  }
+  .turn.user .avatar { background: #dbeafe; }
+  .turn.assistant .avatar { background: #e0f2fe; }
+  
+  .msg { flex: 1; min-width: 0; }
+  .msg .role { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+  .msg .text { font-size: 15px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+  .msg .text a { color: var(--blue); text-decoration: underline; }
+  
+  /* 工具标签 */
+  .tool-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;
+    margin-bottom: 10px; margin-left: 2px;
+  }
+  .tool-tag.traffic { background: #dbeafe; color: #1d4ed8; }
+  .tool-tag.route { background: #fef3c7; color: #92400e; }
+  .tool-tag.predict { background: #ede9fe; color: #6d28d9; }
+  .tool-tag.congestion { background: #fce7f3; color: #9d174d; }
+  .tool-tag.weather { background: #ccfbf1; color: #0f766e; }
+  .tool-tag.search { background: #e0e7ff; color: #3730a3; }
+  .tool-tag.greet { background: #f3f4f6; color: #4b5563; }
+  
+  /* 快速复制按钮 */
+  .copy-btn {
+    position: absolute; right: 20px; padding: 4px 10px; font-size: 11px;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--card);
+    cursor: pointer; opacity: 0; transition: opacity .2s;
+  }
+  .turn.user { position: relative; }
+  .turn.user:hover .copy-btn { opacity: 1; }
+  
+  /* 图例 */
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px 20px; background: var(--card); border-radius: 12px; margin-bottom: 20px; box-shadow: var(--shadow); }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+  
+  /* 统计面板 */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .stat-card { background: var(--card); border-radius: 10px; padding: 14px 16px; text-align: center; box-shadow: var(--shadow); }
+  .stat-card .num { font-size: 24px; font-weight: 700; }
+  .stat-card .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  
+  .footer { text-align: center; padding: 32px 16px; font-size: 13px; color: var(--muted); }
+  
+  /* 响应式 */
+  @media (max-width: 640px) {
+    .container { padding: 0 10px; margin: 12px auto; }
+    .turn { padding: 14px 12px; }
+    .msg .text { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>💬 石油大学交通小助手 — 最佳对话体验</h1>
+  <p>展示连续多轮对话中，各种工具的串联使用方式</p>
+</div>
+
+<div class="container">
+
+  <!-- 统计 -->
+  <div class="stats">
+    <div class="stat-card"><div class="num" style="color:#2563eb">7 轮</div><div class="label">对话轮次</div></div>
+    <div class="stat-card"><div class="num" style="color:#10b981">6 种</div><div class="label">调用工具</div></div>
+    <div class="stat-card"><div class="num" style="color:#f59e0b">1 条</div><div class="label">串联链路</div></div>
+    <div class="stat-card"><div class="num" style="color:#8b5cf6">≈45s</div><div class="label">总耗时</div></div>
+  </div>
+
+  <!-- 图例 -->
+  <div class="legend">
+    <span style="font-weight:600;font-size:13px;">🧰 涉及工具：</span>
+    <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span>实时路况</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>路线规划</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#8b5cf6"></span>拥堵预测</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#ec4899"></span>拥堵分析</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#14b8a6"></span>天气查询</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#6366f1"></span>周边搜索</div>
+  </div>
+
+  <!-- 场景切换 -->
+  <div class="scenarios">
+    <button class="scenario-btn active" onclick="scrollToTurn(0)">🏫 放学出行计划</button>
+  </div>
+
+  <!-- 对话 -->
+  <div class="chat" id="chatContainer">
+
+    <!-- 第1轮：实时路况 -->
+    <div class="turn user" id="t1">
+      <div class="avatar">🙋</div>
+      <div class="msg">
+        <div class="role">我</div>
+        <div class="text">你好，能帮我看看现在学校周边堵不堵吗？我打算等会儿出门。</div>
+      </div>
+    </div>
+    <div class="turn assistant">
+      <div class="avatar">🚗</div>
+      <div class="msg">
+        <span class="tool-tag traffic"><i class="ri-road-map-line"></i> 实时路况 · 8120 API</span>
+        <div class="text">现在石油大学周边路况总体为<b>缓行状态</b> 🟡，TPI指数 1.38。
+
+在监控的 <b>139条</b> 道路中：
+· 🟢 畅通：87条（62.6%）
+· 🟡 缓行：35条（25.2%）
+· 🔴 拥堵：17条（12.2%）
+
+当前最堵的<b>3个路段</b>：
+1. <b>长江中路</b>（西向东）— CI 1.92，均速 22km/h
+2. <b>太行山路</b>（南向北）— CI 1.76，均速 26km/h
+3. <b>滨海大道</b>（东向西）— CI 1.61，均速 30km/h
+
+📊 整体平均车速 38.5 km/h，建议避开长江中路走漓江路绕行。</div>
+      </div>
+    </div>
+
+    <!-- 第2轮：路线规划 -->
+    <div class="turn user" id="t2">
+      <div class="avatar">🙋</div>
+      <div class="msg">
+        <div class="role">我</div>
+        <div class="text">那从石油大学到五四广场怎么走比较快？有没有不堵的路线推荐？</div>
+      </div>
+    </div>
+    <div class="turn assistant">
+      <div class="avatar">🚗</div>
+      <div class="msg">
+        <span class="tool-tag route"><i class="ri-route-line"></i> 路线规划 · LSTM+交互地图</span>
+        <div class="text">好的，帮你规划了从石油大学到五四广场的路线：
+
+⭐ <b>推荐路线一：漓江路 → 滨海大道</b>
+· 📏 距离：15.3 km
+· ⏱️ 预计用时：28 min
+· 📊 预测CI：1.26（基本畅通）
+· ✅ 避开长江中路拥堵段，全程绿波带较多
+
+<b>路线二：长江中路 → 漓江路</b>
+· 📏 距离：14.8 km
+· ⏱️ 预计用时：38 min
+· 📊 预测CI：1.78（缓行偏堵）
+· ⚠️ 经过当前拥堵的长江中路西向东段
+
+📌 <b>强烈建议走路线一</b>，虽然多500米但少花10分钟，且LSTM预测30分钟后滨海大道CI仅1.32，交通状况稳定。
+
+<a href="#">🗺️ 查看路线地图</a></div>
+      </div>
+    </div>
+
+    <!-- 第3轮：预测 -->
+    <div class="turn user" id="t3">
+      <div class="avatar">🙋</div>
+      <div class="msg">
+        <div class="text">走路线一的话，未来30分钟滨海大道会变堵吗？我3点半才出发。</div>
+      </div>
+    </div>
+    <div class="turn assistant">
+      <div class="avatar">🚗</div>
+      <div class="msg">
+        <span class="tool-tag predict"><i class="ri-line-chart-line"></i> 拥堵预测 · LSTM模型</span>
+        <div class="text">根据LSTM模型预测（准确率约87%），<b>滨海大道短期内不会明显恶化</b> 📈：
+
+| 时间 | CI预测 | 状态 |
+|------|--------|------|
+| 当前 | 1.26 | 🟢 畅通 |
+| +15min | 1.31 | 🟢 畅通 |
+| +30min | 1.38 | 🟡 缓行 |
+| +45min | 1.42 | 🟡 缓行 |
+| +60min | 1.35 | 🟢 畅通 |
+
+<b>结论：</b>下午3:30出发完全没问题 👍 滨海大道在15:30~16:00进入缓行（正常晚高峰前奏），但不会达到拥堵级别。45分钟后反而会缓解，正好是你到达五四广场的时间。</div>
+      </div>
+    </div>
+
+    <!-- 第4轮：拥堵分析 -->
+    <div class="turn user" id="t4">
+      <div class="avatar">🙋</div>
+      <div class="msg">
+        <div class="role">我</div>
+        <div class="text">最近几天长江路为什么总是这么堵？有什么规律吗？</div>
+      </div>
+    </div>
+    <div class="turn assistant">
+      <div class="avatar">🚗</div>
+      <div class="msg">
+        <span class="tool-tag congestion"><i class="ri-bar-chart-grouped-line"></i> 拥堵分析 · TPI趋势</span>
+        <div class="text">分析了过去7天的拥堵数据，长江路的规律很清晰 📊：
+
+<b>当前TPI：1.92（缓行上限）</b>
+
+📈 <b>近7日TPI趋势：</b>
+· 上周一：1.45 → 上周五：1.78 → <b>今天：1.92 ↗️</b>
+· 趋势：持续上升，周末也维持高位
+
+🕐 <b>每日拥堵热点时段：</b>
+· 早高峰 7:30-8:30：TPI 1.7-2.1 🔴
+· 午间 11:30-12:30：TPI 1.5-1.7 🟡
+· <b>晚高峰 17:00-18:30：TPI 1.9-2.4 🔴（最堵！）</b>
+
+💡 <b>原因分析：</b>
+1. 长江中路是西海岸新区东西向主干道，早晚通勤流量大
+2. 沿线有多个学校（石油大学、青岛理工）和商圈
+3. 近期珠江路施工导致分流车辆涌入
+
+<b>建议：</b>工作日16:30前或19:00后出行，避开峰值。周六日13:00-15:00相对通畅。</div>
+      </div>
+    </div>
+
+    <!-- 第5轮：天气 -->
+    <div class="turn user" id="t5">
+      <div class="avatar">🙋</div>
+      <div class="msg">
+        <div class="role">我</div>
+        <div class="text">对了，青岛今天天气怎么样？会不会下雨影响出行？</div>
+      </div>
+    </div>
+    <div class="turn assistant">
+      <div class="avatar">🚗</div>
+      <div class="msg">
+        <span class="tool-tag weather"><i class="ri-sun-line"></i> 天气查询 · 高德API</span>
+        <div class="text">青岛今天天气不错 ☀️，适合出行！
+
+· 🌡️ 温度：24°C ~ 29°C
+· 💧 湿度：62%
+· 🌬️ 风力：南风 3-4级
+· ☁️ 天气：多云转晴
+· 🌧️ 降水概率：<b>5%（基本不会下雨）</b>
+
+🟢 <b>对出行影响：</b>无降雨，路面干燥，不会额外加剧拥堵。南风3-4级体感舒适，适合步行去五四广场海边散步～</div>
+      </div>
+    </div>
+
+    <!-- 第6轮：周边搜索 -->
+    <div class="turn user" id="t6">
+      <div class="avatar">🙋</div>
+      <div class="msg">
+        <div class="role">我</div>
+        <div class="text">那五四广场附近有什么停车场？我开车过去停哪儿方便？</div>
+      </div>
+    </div>
+    <div class="turn assistant">
+      <div class="avatar">🚗</div>
+      <div class="msg">
+        <span class="tool-tag search"><i class="ri-search-line"></i> 周边搜索 · 高德POI</span>
+        <div class="text">五四广场周边停车选择不少 🅿️：
+
+<b>1. 五四广场地下停车场</b> ⭐推荐
+· 📍 市南区澳门路12号（广场正下方）
+· 📏 距广场 0m，车位 300+
+· 💰 5元/小时，首小时免费
+
+<b>2. 海信广场停车场</b>
+· 📍 市南区东海西路50号
+· 📏 距广场 400m，步行5分钟
+· 💰 8元/小时
+
+<b>3. 音乐广场停车场</b>
+· 📍 市南区太平角一路
+· 📏 距广场 800m，步行10分钟
+· 💰 3元/小时（更便宜）
+
+💡 <b>建议停五四广场地下停车场</b>，你走滨海大道→东海西路直达，正好是路线一的终点方向，而且下午3点半出发到那边车位还很充裕。</div>
+      </div>
+    </div>
+
+    <!-- 第7轮：总结追问 -->
+    <div class="turn user" id="t7">
+      <div class="avatar">🙋</div>
+      <div class="msg">
+        <div class="role">我</div>
+        <div class="text">好的，那我计划下午3:30从学校出发，走漓江路→滨海大道，到了停五四广场地下停车场。帮我确认一下这个方案没问题吧？</div>
+      </div>
+    </div>
+    <div class="turn assistant">
+      <div class="avatar">🚗</div>
+      <div class="msg">
+        <span class="tool-tag greet"><i class="ri-check-double-line"></i> 整合确认</span>
+        <div class="text">帮你梳理一下，这个方案完全 OK ✅：
+
+<b>🎯 出行方案确认：</b>
+
+| 项目 | 详情 |
+|------|------|
+| ⏰ 出发时间 | 下午 3:30 |
+| 🛣️ 路线 | 石油大学 → 漓江路 → 滨海大道 → 五四广场 |
+| 📏 距离 | 15.3 km |
+| ⏱️ 预计到达 | 约 3:58（28分钟） |
+| 🅿️ 停车 | 五四广场地下停车场 |
+
+<b>✅ 三个保障：</b>
+1. 🌤️ 天气晴好，无降雨影响
+2. 📊 LNG预测滨海大道CI仅1.38，不会堵
+3. 🅿️ 下午4点前车位充裕，首小时还免费
+
+<b>⚠️ 一个提醒：</b>
+如果延迟到4:30以后出发，滨海大道CI可能会升到1.5+，建议还是3:30准时走。
+
+祝出行愉快！🎉 到了五四广场记得去海边走走～</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 底部技巧提示 -->
+  <div class="legend" style="margin-top:24px;">
+    <span style="font-weight:600;font-size:13px;">💡 对话技巧：</span>
+    <span style="font-size:12px;color:var(--muted);">
+      ① 先问路况再问路线 → 路线规划自动参考当前拥堵 &nbsp;|&nbsp;
+      ② 问完路线追问预测 → 用LSTM验证时效 &nbsp;|&nbsp;
+      ③ 天气+停车 → 一站式出行确认 &nbsp;|&nbsp;
+      ④ 每轮都引用上轮结果 → 上下文自然串联
+    </span>
+  </div>
+
+  <div class="footer">
+    在页面右下角 ⚙️ 设置中填入 Dify API Key，即可在真实聊天中体验以上全部功能
+  </div>
+
+</div>
+
+<script>
+function scrollToTurn(idx) {
+  const el = document.getElementById('t' + (idx+1));
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('highlight');
+    setTimeout(() => el.classList.remove('highlight'), 2000);
+  }
+}
+</script>
+
+</body>
+</html>

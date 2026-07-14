@@ -1,0 +1,130 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "石油大学交通 8120 API",
+    "version": "1.0",
+    "description": "8120 适配层 — LSTM预测 + 路线规划 + 拥堵分析 + 路况快照"
+  },
+  "servers": [
+    {
+      "url": "http://192.168.65.254:8120",
+      "description": "8120 适配层"
+    }
+  ],
+  "paths": {
+    "/route/map": {
+      "get": {
+        "summary": "路线规划+LSTM预测+HTML地图",
+        "description": "输入起终点，返回多条路线(含LSTM拥堵预测)和交互式地图链接",
+        "operationId": "route_map",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "起点地名，如：石油大学"
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "终点地名，如：五四广场"
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "default": "lstm"},
+            "description": "模型类型"
+          },
+          {
+            "name": "use_realtime",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "boolean", "default": true},
+            "description": "是否使用实时数据"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "路线规划结果",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        }
+      }
+    },
+    "/prediction": {
+      "get": {
+        "summary": "LSTM短期拥堵预测",
+        "description": "预测未来15/30/45/60分钟的拥堵指数CI",
+        "operationId": "prediction",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "default": "lstm"},
+            "description": "模型类型"
+          },
+          {
+            "name": "road",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string"},
+            "description": "路段名称关键词，不传则返回top5最拥堵路段"
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "default": 5},
+            "description": "展示前N条路段"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "预测结果",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        }
+      }
+    },
+    "/traffic/snapshot": {
+      "get": {
+        "summary": "实时路况快照",
+        "description": "获取当前全区域交通快照",
+        "operationId": "traffic_snapshot",
+        "parameters": [
+          {
+            "name": "realtime",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "boolean", "default": false},
+            "description": "true=调高德API实时采集(慢)，false=用历史快照(快)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "路况快照",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        }
+      }
+    },
+    "/congestion/report": {
+      "get": {
+        "summary": "拥堵分析报告",
+        "description": "获取TPI、趋势、热点时段",
+        "operationId": "congestion_report",
+        "responses": {
+          "200": {
+            "description": "拥堵报告",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        }
+      }
+    }
+  }
+}
